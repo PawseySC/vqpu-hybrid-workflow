@@ -125,16 +125,61 @@ You will find in the examples that `generic-aws`, `circuit-aws` are also present
 which need environment variables setup to log in to the AWS CLI. Similarly there are `generic-quera`,
 `circuit-quera` that also need some environment variables set for access.
 
-.. _pbs-integration:
 
-Using PBS with Prefect
-----------------------
+.. _hpc-integratio:
+
+Using HPC Schedulers with Prefect 
+---------------------------------
 
 Prefect remains the orchestration layer: the flow runs against the Prefect API, while its Dask task
-runners submit worker jobs to PBS through ``dask_jobqueue.PBSCluster``. Dask Jobqueue uses PBS client
-commands such as ``qsub`` and ``qstat`` to manage those jobs. The Prefect server and PostgreSQL
-database are separate services; make sure both the workflow process and the workers can reach the
-Prefect API.
+runners submit worker jobs to SLURM or PBS through ``dask_jobqueue.SLURMCluster`` or ``dask_jobqueue.PBSCluster``
+respectivley. Dask Jobqueue uses SLURM or PBS client commands such as ``sbatch``, ``squeue`` or ``qsub``, ``qstat`` 
+to manage those jobs. The Prefect server and PostgreSQL database are separate services; make sure both the 
+workflow process and the workers can reach the Prefect API.
+
+Configuration is set using a yaml file. There are some examples shown below for both SLURM and PBS. 
+Replace the example queue, resource requests, walltime, and environment setup with values required by
+your site. Add site-specific project/account options and SLURM directives as supported by its SLURM
+implementation and Dask Jobqueue. Configure every workload entry used by the workflow (for example
+``generic``, ``cpu``, ``gpu``, ``vqpu`` and ``circuit``) with SLURM cluster settings, and include the
+required Python packages and environment in each worker's ``job_script_prologue``.
+
+The workflow submission environment must have the SLURM or PBS client commands available on ``PATH``. QBitBridge
+probes the environment for scheduler evidence and checks that the cluster class in the YAML matches
+the detected scheduler; a mismatch or missing scheduler interface prevents runner creation. When
+running inside a SLURM/PBS allocation, the SLURM/PBS job environment also allows QBitBridge to record SLURM/PBS job
+information. Review the generated Dask worker job script and test a small workflow before scaling up.
+
+.. _slurm-integration:
+
+SLURM
+^^^^^
+
+Create a cluster YAML file for your SLURM site. Set the ``cluster_class`` to ``dask_jobqueue.SLURMCluster`` 
+for each workload and provide ``cluster_kwargs`` supported by Dask Jobqueue's ``SLURMCluster``. For example:
+
+.. code-block:: yaml
+
+   generic:
+     cluster_class: "dask_jobqueue.SLURMCluster"
+     cluster_kwargs:
+       name: generic
+       queue: "<slurm-partition>"
+       cores: 1
+       memory: "4GB"
+       processes: 1
+       walltime: "00:30:00"
+       job_script_prologue:
+         - "source /path/to/venv/bin/activate"
+     adapt_kwargs:
+       minimum_jobs: 1
+       maximum_jobs: 8
+
+
+.. _pbs-integration:
+
+PBS
+^^^
 
 Create a cluster YAML file for your PBS site (the supplied files in ``workflow/clusters/`` are
 Slurm-specific). Set the ``cluster_class`` to ``dask_jobqueue.PBSCluster`` for each workload and
@@ -157,17 +202,6 @@ provide ``cluster_kwargs`` supported by Dask Jobqueue's ``PBSCluster``. For exam
        minimum_jobs: 1
        maximum_jobs: 8
 
-Replace the example queue, resource requests, walltime, and environment setup with values required by
-your site. Add site-specific project/account options and PBS directives as supported by its PBS
-implementation and Dask Jobqueue. Configure every workload entry used by the workflow (for example
-``generic``, ``cpu``, ``gpu``, ``vqpu`` and ``circuit``) with PBS cluster settings, and include the
-required Python packages and environment in each worker's ``job_script_prologue``.
-
-The workflow submission environment must have the PBS client commands available on ``PATH``. QBitBridge
-probes the environment for scheduler evidence and checks that the cluster class in the YAML matches
-the detected scheduler; a mismatch or missing scheduler interface prevents runner creation. When
-running inside a PBS allocation, the PBS job environment also allows QBitBridge to record PBS job
-information. Review the generated Dask worker job script and test a small workflow before scaling up.
 
 Designing A Hybrid Workflow
 ===========================
