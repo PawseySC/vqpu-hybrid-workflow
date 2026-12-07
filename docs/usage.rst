@@ -139,10 +139,10 @@ workflow process and the workers can reach the Prefect API.
 
 Configuration is set using a yaml file. There are some examples shown below for both SLURM and PBS. 
 Replace the example queue, resource requests, walltime, and environment setup with values required by
-your site. Add site-specific project/account options and SLURM directives as supported by its SLURM
-implementation and Dask Jobqueue. Configure every workload entry used by the workflow (for example
-``generic``, ``cpu``, ``gpu``, ``vqpu`` and ``circuit``) with SLURM cluster settings, and include the
-required Python packages and environment in each worker's ``job_script_prologue``.
+your site. Add site-specific project/account options and scheduler directives supported by the selected
+scheduler implementation and Dask Jobqueue. Configure every workload entry used by the workflow (for example
+``generic``, ``cpu``, ``gpu``, ``vqpu`` and ``circuit``) with settings for the selected SLURM or PBS cluster,
+and include the required Python packages and environment in each worker's ``job_script_prologue``.
 
 The workflow submission environment must have the SLURM or PBS client commands available on ``PATH``. QBitBridge
 probes the environment for scheduler evidence and checks that the cluster class in the YAML matches
