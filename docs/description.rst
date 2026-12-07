@@ -11,8 +11,10 @@ This framework several existing tools to run hybrid (v)QPU, GPU, CPU workflows o
 
 * `Prefect <https://www.prefect.io>`_ to orchesetrate asynchronous tasks and flows, and track/visualizes flows.
 * `Postgres <https://www.postgresql.org/>`_ to record the flow
-* `Slurm <https://slurm.schedmd.com/documentation.html>`_ to reserve HPC resources.
+* `Slurm <https://slurm.schedmd.com/documentation.html>`_ or `PBS <https://www.siemens.com/en-us/products/hpcworks/pbs-professional/>`_, through `Dask Jobqueue <https://jobqueue.dask.org/en/latest/>`_, to submit and scale HPC worker jobs.
 * Globally visible files to store events
+
+For both SLURM and PBS clusters, QBitBridge configures Dask Jobqueue's ``SLURMCluster`` or ``PBSCluster`` respectively as the Prefect Dask task runner's cluster class. Prefect continues to orchestrate the workflow through its server; Dask Jobqueue submits worker jobs with SLURM/PBS and tracks their status. The Prefect server and PostgreSQL are separate services, not PBS worker jobs. See :ref:`pbs-integration` for configuration requirements.
 
 The current setup is designed to integrate with the virtual QPU from Quantum Brilliance,
 a emulator for quantum circuit simulation that runs as a service, accepting circuits sent to a specific port with a

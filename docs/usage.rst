@@ -4,8 +4,8 @@ Using QBitBridge
 ################
 
 The workflow makes use of `Prefect <https://www.prefect.io>`_, `Postgres <https://www.postgresql.org/>`_,
-`Slurm <https://slurm.schedmd.com/documentation.html>`_.
-We do not discuss setting a slurm service here as this service will likely be setup by the HPC centre.
+`Slurm <https://slurm.schedmd.com/documentation.html>`_ or PBS through Dask Jobqueue.
+We do not discuss configuring the HPC scheduler here, as this service will likely be set up by the HPC centre.
 
 .. topic::_running:
 
@@ -15,7 +15,7 @@ Running A Workflow
 To run a workflow, there a few key steps that are needed:
 
 * Launch Prefect and Postgres services on a node that allows running long-running services.
-  These services (typically) do not require significant computational or memory resources.
+  These services (typically) do not require significant computational or memory resources. They are separate from the scheduler jobs that Dask launches for workflow tasks.
 * Ensure you have set the PREFECT_API_URL to the appropriate port and hostname.
 * Launch with `python <workflow.py>`
 
@@ -124,6 +124,84 @@ This configuration needs a certain minimum set of named configurations:
 You will find in the examples that `generic-aws`, `circuit-aws` are also present to run `aws` tasks
 which need environment variables setup to log in to the AWS CLI. Similarly there are `generic-quera`,
 `circuit-quera` that also need some environment variables set for access.
+
+
+.. _hpc-integration:
+
+Using HPC Schedulers with Prefect 
+---------------------------------
+
+Prefect remains the orchestration layer: the flow runs against the Prefect API, while its Dask task
+runners submit worker jobs to SLURM or PBS through ``dask_jobqueue.SLURMCluster`` or ``dask_jobqueue.PBSCluster``
+respectivley. Dask Jobqueue uses SLURM or PBS client commands such as ``sbatch``, ``squeue`` or ``qsub``, ``qstat`` 
+to manage those jobs. The Prefect server and PostgreSQL database are separate services; make sure both the 
+workflow process and the workers can reach the Prefect API.
+
+Configuration is set using a yaml file. There are some examples shown below for both SLURM and PBS. 
+Replace the example queue, resource requests, walltime, and environment setup with values required by
+your site. Add site-specific project/account options and scheduler directives supported by the selected
+scheduler implementation and Dask Jobqueue. Configure every workload entry used by the workflow (for example
+``generic``, ``cpu``, ``gpu``, ``vqpu`` and ``circuit``) with settings for the selected SLURM or PBS cluster,
+and include the required Python packages and environment in each worker's ``job_script_prologue``.
+
+The workflow submission environment must have the SLURM or PBS client commands available on ``PATH``. QBitBridge
+probes the environment for scheduler evidence and checks that the cluster class in the YAML matches
+the detected scheduler; a mismatch or missing scheduler interface prevents runner creation. When
+running inside a SLURM/PBS allocation, the SLURM/PBS job environment also allows QBitBridge to record SLURM/PBS job
+information. Review the generated Dask worker job script and test a small workflow before scaling up.
+
+.. _slurm-integration:
+
+SLURM
+^^^^^
+
+Create a cluster YAML file for your SLURM site. Set the ``cluster_class`` to ``dask_jobqueue.SLURMCluster`` 
+for each workload and provide ``cluster_kwargs`` supported by Dask Jobqueue's ``SLURMCluster``. For example:
+
+.. code-block:: yaml
+
+   generic:
+     cluster_class: "dask_jobqueue.SLURMCluster"
+     cluster_kwargs:
+       name: generic
+       queue: "<slurm-partition>"
+       cores: 1
+       memory: "4GB"
+       processes: 1
+       walltime: "00:30:00"
+       job_script_prologue:
+         - "source /path/to/venv/bin/activate"
+     adapt_kwargs:
+       minimum_jobs: 1
+       maximum_jobs: 8
+
+
+.. _pbs-integration:
+
+PBS
+^^^
+
+Create a cluster YAML file for your PBS site (the supplied files in ``workflow/clusters/`` are
+Slurm-specific). Set the ``cluster_class`` to ``dask_jobqueue.PBSCluster`` for each workload and
+provide ``cluster_kwargs`` supported by Dask Jobqueue's ``PBSCluster``. For example:
+
+.. code-block:: yaml
+
+   generic:
+     cluster_class: "dask_jobqueue.PBSCluster"
+     cluster_kwargs:
+       name: generic
+       queue: "<pbs-queue>"
+       cores: 1
+       memory: "4GB"
+       processes: 1
+       walltime: "00:30:00"
+       job_script_prologue:
+         - "source /path/to/venv/bin/activate"
+     adapt_kwargs:
+       minimum_jobs: 1
+       maximum_jobs: 8
+
 
 Designing A Hybrid Workflow
 ===========================

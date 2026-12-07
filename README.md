@@ -8,7 +8,7 @@ QBitBridge is framework for running hybrid workflows containing (v)QPU, GPU and 
 
 ## Description
 
-This framework uses [Prefect](https://www.prefect.io) to orchesetrate asynchronous tasks and flows, an EventFile class that produces globally visible events to the orchestration process and all other processes, Dask for integration with Slurm to run hybrid workflows.
+This framework uses [Prefect](https://www.prefect.io) to orchestrate asynchronous tasks and flows, an `EventFile` class that produces globally visible events to the orchestration process and all other processes, and Dask to run hybrid workflows on Slurm or PBS clusters.
 
 The current setup is designed to integrate with the virtual QPU from Quantum Brilliance, a emulator for quantum circuit simulation that runs as a service, accepting circuits sent to a specific port with a specific API and format. Currently it has been tested with circuits produced by the Qristal SDK produced by Quantum Brilliance.
 
@@ -172,12 +172,30 @@ With these services running, it can be a simple matter of running on the prefect
 ```bash
 python3 <your_workflow>
 ```
-which will make use of this server to orchestrate and submit flows and tasks to the appropriate slurm partitions with appropriate resource requests.
+which will make use of this server to orchestrate and submit flows and tasks to the appropriate Slurm partitions or PBS queues with appropriate resource requests.
 
-Note that the python virtual environment that contains all the required dependencies should be loaded as part of the `job_script_prologue` portion of a cluster's slurm configuration yaml file. Otherwise, a variety of errors can be reported.
+Note that the Python virtual environment that contains all the required dependencies should be loaded as part of the `job_script_prologue` portion of a cluster's scheduler configuration YAML file. Otherwise, a variety of errors can be reported.
+
+### SLURM and PBS integration
+
+Prefect orchestrates the workflow and communicates with its server; QBitBridge uses `prefect-dask` and Dask Jobqueue to submit and scale worker jobs on the HPC scheduler. SLURM and PBS is supported through `dask_jobqueue.SLURMCluster` and `dask_jobqueue.PBSCluster`, which submits workers with `sbatch` and `qsub` and monitors them with the relevant commands. The Prefect server and PostgreSQL services are separate from these worker jobs and must be reachable by the workflow process and SLURM/PBS workers.
+
+To use SLURM or PBS, create a cluster YAML configuration for the site and set each workload's `cluster_class` to `dask_jobqueue.SLURMCluster` or `dask_jobqueue.PBSCluster` respectively. Configure `cluster_kwargs` with options accepted by Dask Jobqueue's `SLURMCluster` or `PBSCluster`, including the site's queue, walltime, worker resources, and a `job_script_prologue` that loads the required modules and Python environment. The `adapt_kwargs` section can set the minimum and maximum worker jobs. The workflow submission environment must have the SLURM or PBS client commands (including `sbatch`, `squeue` or `qsub`,`qstat`) available, and the SLURM or PBS cluster class in the YAML must match the detected scheduler. The existing files in `workflow/clusters/` are Slurm examples; their resource directives and `SLURMCluster` class are not directly interchangeable with PBS.
+
+For a complete PBS configuration example and setup notes, see [Using QBitBridge](docs/usage.rst#setup-cluster-yaml-file) in the documentation.
+
+
+### PBS integration
+
+Prefect orchestrates the workflow and communicates with its server; QBitBridge uses `prefect-dask` and Dask Jobqueue to submit and scale worker jobs on the HPC scheduler. PBS is supported through `dask_jobqueue.PBSCluster`, which submits workers with `qsub` and monitors them with PBS commands. The Prefect server and PostgreSQL services are separate from these worker jobs and must be reachable by the workflow process and PBS workers.
+
+To use PBS, create a cluster YAML configuration for the site and set each workload's `cluster_class` to `dask_jobqueue.PBSCluster`. Configure `cluster_kwargs` with options accepted by Dask Jobqueue's `PBSCluster`, including the site's queue, walltime, worker resources, and a `job_script_prologue` that loads the required modules and Python environment. The `adapt_kwargs` section can set the minimum and maximum worker jobs. The workflow submission environment must have the PBS client commands (including `qsub` and `qstat`) available, and the PBS cluster class in the YAML must match the detected scheduler. The existing files in `workflow/clusters/` are Slurm examples; their resource directives and `SLURMCluster` class are not directly interchangeable with PBS.
+
+For a complete SLURM or PBS configuration example and setup notes, see [Using QBitBridge](docs/usage.rst#hpc-integration) in the documentation.
 
 ## Future work
 
+- Ongoing work to integrate Kubernetes with QBitBridge.
 - Better integration with the DaskTaskRunner and Slurm so that a node check is run (if desired) upon submission of a flow to check for node(s) health. If the nodes are not healthy, raise exception to retry (possibly on different nodes)
 - Better handling of errors from remote qpu backend.
 - Running service infront of remote back end that can be contact to better handle QPU queue
