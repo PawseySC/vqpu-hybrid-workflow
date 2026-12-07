@@ -126,7 +126,7 @@ which need environment variables setup to log in to the AWS CLI. Similarly there
 `circuit-quera` that also need some environment variables set for access.
 
 
-.. _hpc-integratio:
+.. _hpc-integration:
 
 Using HPC Schedulers with Prefect 
 ---------------------------------
